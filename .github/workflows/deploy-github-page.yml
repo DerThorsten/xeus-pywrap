@@ -51,8 +51,8 @@ jobs:
       - uses: prefix-dev/setup-pixi@v0.9.0
         with:
           environments: lite
-      - name: Build the site
-        run: pixi run -e lite lite-build
+      - name: Build the site (and check it has all kernels)
+        run: pixi run -e lite lite-check
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
         with:
