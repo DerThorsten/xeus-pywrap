@@ -1,70 +1,203 @@
-# Builds the wasm kernel from this checkout and tests it with xeus-tester.
+# Builds the wasm packages from this checkout and tests them with xeus-tester.
 # Used by CI and `pixi run build-wasm32` / `pixi run build-wasm64`.
-# The released package is built in emscripten-forge/recipes.
+# The released packages are built in emscripten-forge/recipes.
 #
-# One build per value of the variant `kernels` (recipe/variants.yaml):
-#   pyexec, echo, brainfuck, shakespearelang, basic
-#        a package with only that example kernel, tested with xeus-tester
-#        (it needs a package with exactly one kernel spec): the file
-#        xeus_test_<kernel>.* is run as one cell of the kernel
-#   all  all example kernels, for the JupyterLite site
+# One build (xeus-pywrap-build), split into
+#   xeus-pywrap   the kernel executable (bin/xpywrap.{js,wasm}) and the python
+#                 package xpywrap. No kernel spec: it is not a kernel itself.
+#   xeus-<name>   one package per example kernel: its kernel spec and python
+#                 module, depends on xeus-pywrap. Tested with xeus-tester:
+#                 the file xeus_test_<name>.* is run as one cell.
 context:
   version: 0.0.0.dev0
-
-package:
-  name: xeus-pywrap
-  version: ${{ version }}
 
 source:
   path: ..
 
 build:
   number: 0
-  string: ${{ kernels }}_h${{ hash }}_0
-  script:
-    file: build.sh
-    env:
-      KERNELS: ${{ kernels }}
 
-requirements:
+outputs:
+- staging:
+    name: xeus-pywrap-build
   build:
-  - ${{ compiler("cxx") }}
-  - cross-python_${{ target_platform }}
-  - cmake >=4
-  - ninja
-  host:
-  - python-dev
-  - nlohmann_json
-  - nlohmann_json-abi
-  - xeus
-  - xeus-lite-static >=5.0.0
-  - pybind11
-  - pybind11_json
-  - xtl
-  - pyjs-dev >=6.2
-  run:
-  - python
-  - if: kernels == "shakespearelang" or kernels == "all"
-    then:
-    # the parser of xeus_shakespearelang
-    - tatsu
+    script: build.sh
+  requirements:
+    build:
+    - ${{ compiler("cxx") }}
+    - cross-python_${{ target_platform }}
+    - cmake >=4
+    - ninja
+    host:
+    - python-dev
+    - nlohmann_json
+    - nlohmann_json-abi
+    - xeus
+    - xeus-lite-static >=5.0.0
+    - pybind11
+    - pybind11_json
+    - xtl
+    - pyjs-dev >=6.2
 
-tests:
-- package_contents:
+- package:
+    name: xeus-pywrap
+    version: ${{ version }}
+  inherit: xeus-pywrap-build
+  build:
     files:
-    - bin/xpywrap.wasm
-    - bin/xpywrap.js
-    - lib/python3.14/site-packages/xpywrap/__init__.py
-- if: kernels != "all"
-  then:
-  - script: xeus-tester
+      include:
+      - bin/xpywrap.js
+      - bin/xpywrap.wasm
+      - lib/python*/site-packages/xpywrap/**
+      - lib/cmake/xeus-pywrap/**
+  requirements:
+    run:
+    - python
+    - pyjs >=6.2
+  tests:
+  - package_contents:
+      files:
+      - bin/xpywrap.wasm
+      - bin/xpywrap.js
+      - lib/python3.14/site-packages/xpywrap/__init__.py
+
+- package:
+    name: xeus-pyexec
+    version: ${{ version }}
+  inherit: xeus-pywrap-build
+  build:
+    files:
+      include:
+      - share/jupyter/kernels/xeus_pyexec/**
+      - lib/python*/site-packages/xeus_pyexec/**
+  requirements:
+    run:
+    - python
+    - ${{ pin_subpackage("xeus-pywrap", exact=True) }}
+  tests:
+  - package_contents:
+      files:
+      - share/jupyter/kernels/xeus_pyexec/kernel.json
+      - lib/python3.14/site-packages/xeus_pyexec/__init__.py
+  # (--kernel: the test environment has two xeus-<name> packages, this one and xeus-pywrap)
+  - script: xeus-tester --kernel xeus-pyexec
     files:
       recipe:
-      - xeus_test_${{ kernels }}.*
+      - xeus_test_pyexec.py
     requirements:
       build:
       - xeus-tester
       - playwright  # also run the tests in a browser
+
+- package:
+    name: xeus-echo
+    version: ${{ version }}
+  inherit: xeus-pywrap-build
+  build:
+    files:
+      include:
+      - share/jupyter/kernels/xeus_echo/**
+      - lib/python*/site-packages/xeus_echo/**
+  requirements:
+    run:
+    - python
+    - ${{ pin_subpackage("xeus-pywrap", exact=True) }}
+  tests:
+  - package_contents:
+      files:
+      - share/jupyter/kernels/xeus_echo/kernel.json
+      - lib/python3.14/site-packages/xeus_echo/__init__.py
+  - script: xeus-tester --kernel xeus-echo
+    files:
+      recipe:
+      - xeus_test_echo.txt
+    requirements:
+      build:
+      - xeus-tester
+      - playwright
+
+- package:
+    name: xeus-brainfuck
+    version: ${{ version }}
+  inherit: xeus-pywrap-build
+  build:
+    files:
+      include:
+      - share/jupyter/kernels/xeus_brainfuck/**
+      - lib/python*/site-packages/xeus_brainfuck/**
+  requirements:
+    run:
+    - python
+    - ${{ pin_subpackage("xeus-pywrap", exact=True) }}
+  tests:
+  - package_contents:
+      files:
+      - share/jupyter/kernels/xeus_brainfuck/kernel.json
+      - lib/python3.14/site-packages/xeus_brainfuck/__init__.py
+  - script: xeus-tester --kernel xeus-brainfuck
+    files:
+      recipe:
+      - xeus_test_brainfuck.bf
+    requirements:
+      build:
+      - xeus-tester
+      - playwright
+
+- package:
+    name: xeus-shakespearelang
+    version: ${{ version }}
+  inherit: xeus-pywrap-build
+  build:
+    files:
+      include:
+      - share/jupyter/kernels/xeus_shakespearelang/**
+      - lib/python*/site-packages/xeus_shakespearelang/**
+  requirements:
+    run:
+    - python
+    - ${{ pin_subpackage("xeus-pywrap", exact=True) }}
+    # the parser
+    - tatsu
+  tests:
+  - package_contents:
+      files:
+      - share/jupyter/kernels/xeus_shakespearelang/kernel.json
+      - lib/python3.14/site-packages/xeus_shakespearelang/__init__.py
+  - script: xeus-tester --kernel xeus-shakespearelang
+    files:
+      recipe:
+      - xeus_test_shakespearelang.spl
+    requirements:
+      build:
+      - xeus-tester
+      - playwright
+
+- package:
+    name: xeus-basic
+    version: ${{ version }}
+  inherit: xeus-pywrap-build
+  build:
+    files:
+      include:
+      - share/jupyter/kernels/xeus_basic/**
+      - lib/python*/site-packages/xeus_basic/**
+  requirements:
+    run:
+    - python
+    - ${{ pin_subpackage("xeus-pywrap", exact=True) }}
+  tests:
+  - package_contents:
+      files:
+      - share/jupyter/kernels/xeus_basic/kernel.json
+      - lib/python3.14/site-packages/xeus_basic/__init__.py
+  - script: xeus-tester --kernel xeus-basic
+    files:
+      recipe:
+      - xeus_test_basic.bas
+    requirements:
+      build:
+      - xeus-tester
+      - playwright
 
 about:
   license: BSD-3-Clause

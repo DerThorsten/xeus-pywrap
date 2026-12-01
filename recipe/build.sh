@@ -24,15 +24,7 @@ do
     fi
 done
 
-# KERNELS: one example kernel (xeus-tester needs exactly one kernel spec) or "all"
-kernel_option() {
-    if [ "$KERNELS" = "$1" ] || [ "$KERNELS" = "all" ]; then
-        echo ON
-    else
-        echo OFF
-    fi
-}
-
+# (all example kernels are installed: the recipe splits them into packages)
 # the emscripten activation makes `cmake` wrap `emcmake cmake`,
 # so build and install go through ninja directly
 cmake ${CMAKE_ARGS} -S . -B build_wasm -GNinja \
@@ -41,11 +33,6 @@ cmake ${CMAKE_ARGS} -S . -B build_wasm -GNinja \
     -DCMAKE_INSTALL_PREFIX=$PREFIX \
     -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ON \
     -DPYTHON_LIBRARIES="$PYTHON_LIBRARIES" \
-    -DXEUS_PYWRAP_PYTHON_SITEARCH=$PREFIX/lib/python$PY_VER/site-packages \
-    -DXEUS_PYWRAP_INSTALL_XEUS_PYEXEC_KERNEL=$(kernel_option pyexec) \
-    -DXEUS_PYWRAP_INSTALL_XEUS_ECHO_KERNEL=$(kernel_option echo) \
-    -DXEUS_PYWRAP_INSTALL_XEUS_BRAINFUCK_KERNEL=$(kernel_option brainfuck) \
-    -DXEUS_PYWRAP_INSTALL_XEUS_SHAKESPEARELANG_KERNEL=$(kernel_option shakespearelang) \
-    -DXEUS_PYWRAP_INSTALL_XEUS_BASIC_KERNEL=$(kernel_option basic)
+    -DXEUS_PYWRAP_PYTHON_SITEARCH=$PREFIX/lib/python$PY_VER/site-packages
 
 ninja -C build_wasm install

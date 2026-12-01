@@ -79,7 +79,8 @@ cmd = "cmake -S . -B build/{{ linkage }} -GNinja -DCMAKE_BUILD_TYPE=Release -DCM
 
 # wasm build: builds the kernel as conda packages against emscripten-forge
 # (pyjs >= 6) and tests it with xeus-tester (node + headless browser).
-# One package per example kernel (each tested) + one with all of them, see recipe/recipe.yaml.
+# One build, split into xeus-pywrap (no kernel spec) and one package per example
+# kernel (xeus-pyexec, xeus-echo, ...; each tested), see recipe/recipe.yaml.
 # tar-bz2 because xeus-tester cannot unpack .conda packages.
 # The previous packages are removed first, the index of the local channel is not updated for a rebuilt package.
 [feature.wasm.tasks]
@@ -90,7 +91,7 @@ build-wasm64 = "rm -rf output/emscripten-wasm64 && rattler-build build --recipe 
 #   pixi run -e wasm build-wasm32
 #   pixi run -e lite lite-serve
 [feature.lite.tasks]
-lite-env = "rm -rf build/micromamba build/lite-env && micromamba create --yes -r build/micromamba -p build/lite-env --platform emscripten-wasm32 -c file://$PIXI_PROJECT_ROOT/output -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge 'xeus-pywrap=0.0.0.dev0=all*'"
+lite-env = "rm -rf build/micromamba build/lite-env && micromamba create --yes -r build/micromamba -p build/lite-env --platform emscripten-wasm32 -c file://$PIXI_PROJECT_ROOT/output -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge xeus-pyexec=0.0.0.dev0 xeus-echo=0.0.0.dev0 xeus-brainfuck=0.0.0.dev0 xeus-shakespearelang=0.0.0.dev0 xeus-basic=0.0.0.dev0"
 # TEMPORARY, see the dependencies of the feature
 lite-xeus = "pip install --force-reinstall --no-deps git+https://github.com/DerThorsten/jupyterlite-xeus-loader@pyjs6"
 # (run in lite/: jupyterlite takes overrides.json from the directory it runs in)
