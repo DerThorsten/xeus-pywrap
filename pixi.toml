@@ -43,6 +43,10 @@ empack = ">=5.1.1,<7"
 pyyaml = "*"
 requests = "*"
 
+# the theme of the JupyterLite site (default theme: lite/overrides.json)
+[feature.lite.pypi-dependencies]
+jupyter-monokai-theme = "*"
+
 [environments]
 wasm = { features = ["wasm"], no-default-feature = true }
 lite = { features = ["lite"], no-default-feature = true }
@@ -89,5 +93,6 @@ build-wasm64 = "rm -rf output/emscripten-wasm64 && rattler-build build --recipe 
 lite-env = "rm -rf build/micromamba build/lite-env && micromamba create --yes -r build/micromamba -p build/lite-env --platform emscripten-wasm32 -c file://$PIXI_PROJECT_ROOT/output -c https://repo.prefix.dev/emscripten-forge/6x -c conda-forge 'xeus-pywrap=0.0.0.dev0=all*'"
 # TEMPORARY, see the dependencies of the feature
 lite-xeus = "pip install --force-reinstall --no-deps git+https://github.com/DerThorsten/jupyterlite-xeus-loader@pyjs6"
-lite-build = { cmd = "jupyter lite build --XeusAddon.prefix=build/lite-env --contents notebooks --output-dir build/lite", depends-on = ["lite-env", "lite-xeus"] }
+# (run in lite/: jupyterlite takes overrides.json from the directory it runs in)
+lite-build = { cmd = "jupyter lite build --XeusAddon.prefix=../build/lite-env --contents ../notebooks --output-dir ../build/lite", cwd = "lite", depends-on = ["lite-env", "lite-xeus"] }
 lite-serve = { cmd = "python -m http.server 8000 --directory build/lite", depends-on = ["lite-build"] }
