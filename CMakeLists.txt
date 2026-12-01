@@ -71,7 +71,7 @@ set(xeus_zmq_REQUIRED_VERSION 4.0.0)
 set(xeus-lite_REQUIRED_VERSION 5.0.0)
 set(pybind11_REQUIRED_VERSION 2.6.1)
 set(pybind11_json_REQUIRED_VERSION 0.2.8)
-set(pyjs_REQUIRED_VERSION 4.0.0)
+set(pyjs_REQUIRED_VERSION 6.0.0)
 
 find_package(Python COMPONENTS Interpreter REQUIRED)
  set(PYBIND11_FINDPYTHON OFF)
@@ -79,24 +79,10 @@ find_package(pybind11 ${pybind11_REQUIRED_VERSION} REQUIRED)
 find_package(pybind11_json  REQUIRED)
 
 
-function(cat IN_FILE OUT_FILE)
-  file(READ ${IN_FILE} CONTENTS)
-  file(APPEND ${OUT_FILE} "\n${CONTENTS}")
-endfunction()
-
 if(EMSCRIPTEN)
     find_package(xeus-lite REQUIRED)
+    # (pyjs >= 6: its JavaScript is part of libpyjs, no pre / post js of it)
     find_package(pyjs ${pyjs_REQUIRED_VERSION} REQUIRED)
-
-    file(WRITE post.js.in "")
-    cat(wasm_patches/post.js  post.js.in)
-
-    configure_file(${pyjs_PRE_JS_PATH} ${CMAKE_CURRENT_BINARY_DIR}/pre.js COPYONLY)
-    cat(${pyjs_POST_JS_PATH}  post.js.in)
-    configure_file( post.js.in  ${CMAKE_CURRENT_BINARY_DIR}/post.js COPYONLY)
-
-
-    configure_file( post.js.in  ${CMAKE_CURRENT_BINARY_DIR}/post.js COPYONLY)
 else()
     find_package(Python REQUIRED COMPONENTS Interpreter Development)
 endif()
@@ -327,6 +313,9 @@ if(EMSCRIPTEN)
     include(WasmBuildOptions)
     find_package(xeus-lite REQUIRED)
     add_executable(xpywrap src/main_emscripten_kernel.cpp )
+    # (as compile feature: with pybind11 >= 3, cmake otherwise adds
+    # -std=gnu++11 after the -std=c++17 of CMAKE_CXX_FLAGS)
+    target_compile_features(xpywrap PRIVATE cxx_std_17)
     target_link_libraries(xpywrap PRIVATE xeus-lite pyjs)
     target_compile_options(xpywrap PRIVATE -fPIC)
     target_link_libraries(xpywrap PRIVATE ${PYTHON_UTIL_LIBS}  )
@@ -335,19 +324,14 @@ if(EMSCRIPTEN)
     xeus_wasm_link_options(xpywrap "web,worker")
 
     set_target_properties(xpywrap PROPERTIES
-        LINK_DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/pre.js
+        LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/wasm_patches/post.js
     )
-    set_target_properties(xpywrap PROPERTIES
-        LINK_DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/post.js
-    )
-
-
-
 
     target_link_options(xpywrap
         PUBLIC "SHELL: -s LZ4=1"
-        PUBLIC "SHELL: --pre-js  ${CMAKE_CURRENT_BINARY_DIR}/pre.js"
-        PUBLIC "SHELL: --post-js  ${CMAKE_CURRENT_BINARY_DIR}/post.js"
+        PUBLIC "SHELL: --post-js  ${CMAKE_CURRENT_SOURCE_DIR}/wasm_patches/post.js"
+        # pyjs requires a main module (xeus-python links the same way)
+        PUBLIC "SHELL: -s MAIN_MODULE=1"
         PUBLIC "-s DEFAULT_LIBRARY_FUNCS_TO_INCLUDE=\"['\$Browser', '\$ERRNO_CODES']\" "
     )
 
@@ -395,8 +379,13 @@ option(XEUS_PYWRAP_INSTALL_XEUS_ECHO_KERNEL "Install xeus_echo example kernel" O
 option(XEUS_PYWRAP_INSTALL_XEUS_BRAINFUCK_KERNEL "Install xeus_brainfuck example kernel" ON)
 option(XEUS_PYWRAP_INSTALL_XEUS_SHAKESPEARELANG_KERNEL "Install xeus_shakespearelang example kernel" ON)
 option(XEUS_PYWRAP_INSTALL_XEUS_BASIC_KERNEL "Install xeus_basic example kernel" ON)
+option(XEUS_PYWRAP_INSTALL_XEUS_PYEXEC_KERNEL "Install xeus_pyexec example kernel" ON)
 
 SET(EXAMPLE_KERNELS )
+
+if(XEUS_PYWRAP_INSTALL_XEUS_PYEXEC_KERNEL)
+    list(APPEND EXAMPLE_KERNELS xeus_pyexec)
+endif()
 
 if(XEUS_PYWRAP_INSTALL_XEUS_ECHO_KERNEL)
     list(APPEND EXAMPLE_KERNELS xeus_echo)

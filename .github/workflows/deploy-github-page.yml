@@ -13,83 +13,55 @@ permissions:
   id-token: write
 
 jobs:
-  build:
+  # builds the wasm kernel as conda packages against emscripten-forge (6x)
+  # and runs it with xeus-tester in node and in a headless browser
+  wasm:
+    name: ${{ matrix.target }}
     runs-on: ubuntu-latest
-
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Github-page
-
+        target: [wasm32, wasm64]
     steps:
       - uses: actions/checkout@v5
+      - uses: prefix-dev/setup-pixi@v0.9.0
         with:
-          fetch-depth: 0
-
-      - name: Install mamba
-        uses: mamba-org/setup-micromamba@v2
+          environments: wasm
+      - name: Build and test
+        run: pixi run -e wasm build-${{ matrix.target }}
+      - name: Upload the packages
+        if: matrix.target == 'wasm32'
+        uses: actions/upload-artifact@v4
         with:
-          environment-file: environment-wasm-build.yml
-          init-shell: bash
-          environment-name: xeus-pywrap-wasm-build
+          name: wasm32-package
+          path: |
+            output/emscripten-wasm32
+            output/noarch
 
-      - name: Set ncpus
-        run: echo "ncpus=$(nproc --all)" >> $GITHUB_ENV
-
-      - name: Build xeus-pywrap
-        shell: bash -l {0}
-        run: |
-          micromamba create \
-            -f environment-wasm-host.yml --platform=emscripten-wasm32 \
-            -c https://prefix.dev/emscripten-forge-4x \
-            -c https://prefix.dev/conda-forge
-
-          set -eux
-
-
-          export PREFIX=$MAMBA_ROOT_PREFIX/envs/xeus-pywrap-wasm-host
-          echo "PREFIX=$PREFIX" >> $GITHUB_ENV
-
-          emcmake cmake . \
-            -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ON \
-            -DCMAKE_FIND_ROOT_PATH=$PREFIX \
-            -DCMAKE_SYSTEM_PREFIX_PATH=$PREFIX \
-            -DCMAKE_PREFIX_PATH=$PREFIX \
-            -DCMAKE_INSTALL_PREFIX=$PREFIX \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_VERBOSE_MAKEFILE=ON \
-            -DXEUS_PYWRAP_INSTALL_XEUS_ECHO_KERNEL=OFF \
-            -DXEUS_PYWRAP_INSTALL_XEUS_SHAKESPEARELANG_KERNEL=ON \
-            -DXEUS_PYWRAP_INSTALL_XEUS_BRAINFUCK_KERNEL=ON \
-            -DXEUS_PYWRAP_PYTHON_SITEARCH=$PREFIX/lib/python3.13/site-packages/ 
-
-          emmake make -j${{ env.ncpus }} install
-
-      - name: Jupyter Lite integration
-        shell: bash -l {0}
-        run: |
-          THIS_DIR=$(pwd)
-          jupyter lite build \
-              --XeusAddon.prefix=${{ env.PREFIX }} \
-              --contents notebooks/ \
-              --output-dir dist \
-              --XeusAddon.default_channels=https://repo.prefix.dev/emscripten-forge-4x \
-              --XeusAddon.default_channels=https://repo.prefix.dev/conda-forge \
-              --XeusAddon.mounts=${{ env.PREFIX }}/lib/python3.13/site-packages/xeus_shakespearelang/:/lib/python3.13/site-packages/xeus_shakespearelang/ \
-              --XeusAddon.mounts=${{ env.PREFIX }}/lib/python3.13/site-packages/xeus_brainfuck/:/lib/python3.13/site-packages/xeus_brainfuck/ \
-              --XeusAddon.mounts=${{ env.PREFIX }}/lib/python3.13/site-packages/xeus_basic/:/lib/python3.13/site-packages/xeus_basic/ \
-              --XeusAddon.mounts=${{ env.PREFIX }}/lib/python3.13/site-packages/xpywrap/:/lib/python3.13/site-packages/xpywrap/
-
+  # JupyterLite site with the wasm32 example kernels and the example notebooks
+  lite:
+    needs: wasm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm32-package
+          path: output
+      - uses: prefix-dev/setup-pixi@v0.9.0
+        with:
+          environments: lite
+      - name: Build the site
+        run: pixi run -e lite lite-build
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4
         with:
-          path: ./dist
+          path: build/lite
 
   deploy:
-    needs: build
+    needs: lite
     if: github.ref == 'refs/heads/main'
-    permissions:  
+    permissions:
       pages: write
       id-token: write
 

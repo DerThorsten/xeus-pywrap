@@ -1,0 +1,12 @@
+cxx_compiler:
+- emscripten
+python:
+- 3.14.* *_cp314
+# which kernel specs the package has, see recipe.yaml
+kernels:
+- pyexec
+- echo
+- brainfuck
+- shakespearelang
+- basic
+- all

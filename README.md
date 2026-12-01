@@ -36,19 +36,25 @@ mamba install`xeus-pywrap` notebook -c conda-forge
 
 ### Installing from source
 
-Or you can install it from the sources, you will first need to install dependencies
+The development environment (compiler, cmake, dependencies) is managed by
+[pixi](https://pixi.sh), the tasks are defined in `pixi.toml`:
 
 ```bash
-mamba install cmake cxx-compiler xeus-zmq nlohmann_json cppzmq xtl jupyterlab -c conda-forge
+pixi run install          # configure, build, install into the pixi environment
+pixi run test             # ... and run the kernel tests (`pixi run test static`: static library)
 ```
 
-Then you can compile the sources (replace `$CONDA_PREFIX` with a custom installation
-prefix if need be)
+### The WebAssembly kernel
+
+The kernel for [JupyterLite](https://github.com/jupyterlite/xeus) is built as a conda
+package (`recipe/`) against [emscripten-forge](https://repo.prefix.dev/emscripten-forge/6x)
+(pyjs >= 6) and tested with
+[xeus-tester](https://github.com/emscripten-forge/recipes/tree/emscripten-6x/recipes/recipes_native/xeus-tester)
+in node and in a headless browser:
 
 ```bash
-mkdir build && cd build
-cmake .. -D CMAKE_PREFIX_PATH=$CONDA_PREFIX -D CMAKE_INSTALL_PREFIX=$CONDA_PREFIX -D CMAKE_INSTALL_LIBDIR=lib
-make && make install
+pixi run -e wasm build-wasm32    # or build-wasm64
+pixi run -e lite lite-serve      # a JupyterLite site with the wasm32 example kernels
 ```
 
 <!-- ## Trying it online

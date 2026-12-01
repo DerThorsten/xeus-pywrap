@@ -45,6 +45,15 @@ build_wasm/
 
 bld
 
+# pixi / rattler-build / jupyterlite
+.pixi/
+pixi.lock
+output/
+.jupyterlite.doit.db
+
+# generated kernel specs
+examples/*/kernelspec/*/kernel.json
+
 
 Untitled*.ipynb
 
