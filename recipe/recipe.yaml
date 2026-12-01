@@ -1,0 +1,72 @@
+# Builds the wasm kernel from this checkout and tests it with xeus-tester.
+# Used by CI and `pixi run build-wasm32` / `pixi run build-wasm64`.
+# The released package is built in emscripten-forge/recipes.
+#
+# Two builds (variant `kernels`, recipe/variants.yaml):
+#   test      only the kernel xeus_pyexec: xeus-tester needs a package with
+#             exactly one kernel spec. Tested with xeus-tester.
+#   examples  all example kernels, for the JupyterLite site.
+context:
+  version: 0.0.0.dev0
+
+package:
+  name: xeus-pywrap
+  version: ${{ version }}
+
+source:
+  path: ..
+
+build:
+  number: 0
+  string: ${{ kernels }}_h${{ hash }}_0
+  script:
+    file: build.sh
+    env:
+      KERNELS: ${{ kernels }}
+
+requirements:
+  build:
+  - ${{ compiler("cxx") }}
+  - cross-python_${{ target_platform }}
+  - cmake >=4
+  - ninja
+  host:
+  - python-dev
+  - nlohmann_json
+  - nlohmann_json-abi
+  - xeus
+  - xeus-lite-static >=5.0.0
+  - pybind11
+  - pybind11_json
+  - xtl
+  - pyjs-dev >=6.2
+  run:
+  - python
+  - if: kernels == "examples"
+    then:
+    # the parser of xeus_shakespearelang
+    - tatsu
+
+tests:
+- package_contents:
+    files:
+    - bin/xpywrap.wasm
+    - bin/xpywrap.js
+    - lib/python3.14/site-packages/xpywrap/__init__.py
+    - share/jupyter/kernels/xeus_pyexec/kernel.json
+- if: kernels == "test"
+  then:
+  - script: xeus-tester
+    files:
+      recipe:
+      - xeus_test_pywrap.py
+    requirements:
+      build:
+      - xeus-tester
+      - playwright  # also run the tests in a browser
+
+about:
+  license: BSD-3-Clause
+  license_file: LICENSE
+  summary: Write xeus kernels in Python
+  homepage: https://github.com/DerThorsten/xeus-pywrap

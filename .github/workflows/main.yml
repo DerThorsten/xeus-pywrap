@@ -9,11 +9,6 @@ on:
     branches:
     - main
 
-defaults:
-  run:
-    shell: bash -l {0}
-
-
 jobs:
   test-unix:
 
@@ -23,51 +18,17 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, ubuntu-24.04, macos-14, macos-15]
-        build_type: [static_build, shared_build]
+        linkage: [static, shared]
 
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install micromamba
-        uses: mamba-org/setup-micromamba@v2
+      - uses: prefix-dev/setup-pixi@v0.9.0
         with:
-          environment-file: environment-dev.yml
-      
+          environments: default
 
-      - name: Make build directory
-        run: mkdir build
-
-      - name: Static build option
-        if: matrix.build_type == 'static_build'
-        run: |
-          CMAKE_EXTRA_ARGS="$CMAKE_EXTRA_ARGS -DXEUS_PYWRAP_BUILD_SHARED=OFF -DXEUS_PYWRAP_USE_SHARED_XEUS_PYWRAP=OFF"
-          echo "CMAKE_EXTRA_ARGS=$CMAKE_EXTRA_ARGS" >> $GITHUB_ENV
-
-      - name: Shared build option
-        if: matrix.build_type == 'shared_build'
-        run: |
-          CMAKE_EXTRA_ARGS="$CMAKE_EXTRA_ARGS -DXEUS_PYWRAP_BUILD_STATIC=OFF"
-          echo "CMAKE_EXTRA_ARGS=$CMAKE_EXTRA_ARGS" >> $GITHUB_ENV
-
-      - name: Configure cmake
-        run: |
-          cmake .. \
-            -D CMAKE_PREFIX_PATH=$CONDA_PREFIX \
-            -D CMAKE_INSTALL_PREFIX=$CONDA_PREFIX \
-            -D CMAKE_INSTALL_LIBDIR=lib \
-            -D PYTHON_EXECUTABLE=`which python` \
-            -D CMAKE_C_COMPILER=$CC \
-            -D CMAKE_CXX_COMPILER=$CXX \
-            ${{ env.CMAKE_EXTRA_ARGS }}
-        working-directory: build
-
-      - name: Install
-        run: make -j ${{ runner.os == 'macOS' && 3 || 4 }} install
-        working-directory: build
-
-
-      - name: Test xeus-python Python
-        run: pytest test -vvv
+      - name: Build, install and test
+        run: pixi run test ${{ matrix.linkage }}
 
   test-win:
 
@@ -77,53 +38,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
-        build_type: [static_build] #, shared_build] <- this fails atm
+        linkage: [static] # shared fails atm
 
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install micromamba
-        uses: mamba-org/setup-micromamba@v2
+      - uses: prefix-dev/setup-pixi@v0.9.0
         with:
-          init-shell: cmd.exe
-          environment-file: environment-dev.yml
+          environments: default
 
-      - name: Make build directory
-        run: mkdir build
-
-      - name: Static build option
-        if: matrix.build_type == 'static_build'
-        run: |
-          CMAKE_EXTRA_ARGS="$CMAKE_EXTRA_ARGS -DXEUS_PYWRAP_BUILD_SHARED=OFF -DXEUS_PYWRAP_USE_SHARED_XEUS_PYWRAP=OFF"
-          echo "CMAKE_EXTRA_ARGS=$CMAKE_EXTRA_ARGS" >> $GITHUB_ENV
-
-      - name: Shared build option
-        if: matrix.build_type == 'shared_build'
-        run: |
-          CMAKE_EXTRA_ARGS="$CMAKE_EXTRA_ARGS -DXEUS_PYWRAP_BUILD_STATIC=OFF"
-          echo "CMAKE_EXTRA_ARGS=$CMAKE_EXTRA_ARGS" >> $GITHUB_ENV
-
-      - name: Configure cmake
-        shell: cmd /C call {0}
-        run: |
-          cmake .. ^
-            -GNinja ^
-            -DCMAKE_BUILD_TYPE=Release ^
-            -DCMAKE_INSTALL_PREFIX="%CONDA_PREFIX%\Library" ^
-            -DXEXTRA_JUPYTER_DATA_DIR=%CONDA_PREFIX%\share\jupyter ^
-            -DXEUS_PYTHONHOME_RELPATH=..\\ ^
-            -DCMAKE_CXX_FLAGS=/D_SILENCE_TR1_NAMESPACE_DEPRECATION_WARNING ^
-            ${{ env.CMAKE_EXTRA_ARGS }}
-        working-directory: build
-
-      - name: Build and install
-        shell: cmd /C call {0}
-        run: |
-          set CL=/MP
-          ninja install
-        working-directory: build
-
-      - name: Test xeus-python Python
-        shell: cmd /C call {0}
-        run: |
-          pytest test -vvv
+      - name: Build, install and test
+        run: pixi run test ${{ matrix.linkage }}

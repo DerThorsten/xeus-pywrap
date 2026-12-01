@@ -1,15 +1,15 @@
 {
-  "display_name": "xeus-basic",
+  "display_name": "xeus-pyexec",
   "argv": [
-      "/Users/thorstenbeier/micromamba/envs/xeus-pywrap/bin/xpywrap",
+      "@XEUS_PYWRAP_KERNELSPEC_PATH@xpywrap",
       "--module",
-      "xeus_basic",
+      "xeus_pyexec",
       "--factory",
       "make_interpreter",
       "--connection",
       "{connection_file}"
   ],
-  "language": "basic",
+  "language": "python",
   "metadata": {"debugger": false
   }
 }

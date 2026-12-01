@@ -16,8 +16,9 @@
 #include "xeus/xembind.hpp"
 #include "pybind11/embed.h"
 
-#include <pyjs/export_pyjs_module.hpp>
-#include <pyjs/export_js_module.hpp>
+// pyjs >= 6: starts python with pyjs in it. libpyjs brings the module
+// `pyjs_core` and its JavaScript side, nothing to export here.
+#include <pyjs/pyjs.h>
 
 
 namespace py = pybind11;
@@ -58,16 +59,13 @@ static interpreter_type* builder_with_args(emscripten::val js_args)
 
 
 
-    emscripten::val jprefix("/");
-    emscripten::val jversion("3.13");
-    emscripten::val jverbose(true);
-
-
-    emscripten::val init_phase_1 =  emscripten::val ::module_property("pywrap_init_phase_1");
-    init_phase_1(jprefix, jversion, jverbose);
-
-    emscripten::val init_phase_2 =  emscripten::val ::module_property("pywrap_init_phase_2");
-    init_phase_2(jprefix, jversion, jverbose);
+    // The kernel is created once the loader has filled the file system with
+    // the python environment: start python now (prefix = PYTHONHOME if the
+    // loader set it, else "/"). The loader needs no python specific step.
+    if (pyjs_initialize(nullptr) != 0)
+    {
+        throw std::runtime_error("xeus-pywrap: python did not start (see the console)");
+    }
 
     auto globals = py::globals();
     
@@ -86,12 +84,7 @@ PYBIND11_EMBEDDED_MODULE(_xpywrap, m) {
     xeus_pywrap::export_pywrap(m);
 }
 
-PYBIND11_EMBEDDED_MODULE(pyjs_core, m) {
-    pyjs::export_pyjs_module(m);
-}
-
 EMSCRIPTEN_BINDINGS(my_module) {
-    pyjs::export_js_module();
     xeus::export_core();
     using interpreter_type = xeus_pywrap::interpreter;
     xeus::export_kernel<interpreter_type, &builder_with_args<interpreter_type>>("xkernel");
